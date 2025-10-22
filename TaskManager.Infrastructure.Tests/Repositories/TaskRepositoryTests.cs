@@ -111,6 +111,103 @@ public class TaskRepositoryTests : IDisposable
         Assert.Null(result);
     }
 
+    [Fact]
+    public async Task UpdateAsync_ShouldUpdateTaskInDatabase()
+    {
+        // Arrange
+        var task = TaskItem.Create("Original Title", "Original Description");
+        var addedTask = await _repository.AddAsync(task);
+        
+        // Complete the task to test the update
+        addedTask.MarkAsCompleted();
+
+        // Act
+        var result = await _repository.UpdateAsync(addedTask);
+
+        // Assert
+        Assert.NotNull(result);
+        Assert.True(result.IsCompleted);
+        Assert.NotNull(result.CompletedAt);
+
+        var taskInDb = await _context.Tasks.FindAsync(result.Id);
+        Assert.NotNull(taskInDb);
+        Assert.True(taskInDb.IsCompleted);
+        Assert.NotNull(taskInDb.CompletedAt);
+    }
+
+    [Fact]
+    public async Task GetCompletedTasksAsync_WhenNoDateFilter_ShouldReturnAllCompletedTasks()
+    {
+        // Arrange
+        var task1 = TaskItem.Create("Task 1", "Description 1");
+        var task2 = TaskItem.Create("Task 2", "Description 2");
+        var task3 = TaskItem.Create("Task 3", "Description 3");
+
+        await _repository.AddAsync(task1);
+        await _repository.AddAsync(task2);
+        await _repository.AddAsync(task3);
+
+        // Complete task1 and task2
+        task1.MarkAsCompleted();
+        task2.MarkAsCompleted();
+        await _repository.UpdateAsync(task1);
+        await _repository.UpdateAsync(task2);
+
+        // Act
+        var result = await _repository.GetCompletedTasksAsync();
+
+        // Assert
+        var completedTasks = result.ToList();
+        Assert.Equal(2, completedTasks.Count);
+        Assert.All(completedTasks, t => Assert.True(t.IsCompleted));
+        Assert.All(completedTasks, t => Assert.NotNull(t.CompletedAt));
+    }
+
+    [Fact]
+    public async Task GetCompletedTasksAsync_WithDateFilter_ShouldReturnFilteredCompletedTasks()
+    {
+        // Arrange
+        var task1 = TaskItem.Create("Task 1", "Description 1");
+        var task2 = TaskItem.Create("Task 2", "Description 2");
+
+        await _repository.AddAsync(task1);
+        await _repository.AddAsync(task2);
+
+        // Complete both tasks
+        task1.MarkAsCompleted();
+        task2.MarkAsCompleted();
+        await _repository.UpdateAsync(task1);
+        await _repository.UpdateAsync(task2);
+
+        var fromDate = DateTime.UtcNow.AddMinutes(-1);
+        var toDate = DateTime.UtcNow.AddMinutes(1);
+
+        // Act
+        var result = await _repository.GetCompletedTasksAsync(fromDate, toDate);
+
+        // Assert
+        var completedTasks = result.ToList();
+        Assert.Equal(2, completedTasks.Count);
+        Assert.All(completedTasks, t => Assert.True(t.IsCompleted));
+        Assert.All(completedTasks, t => Assert.True(t.CompletedAt >= fromDate && t.CompletedAt <= toDate));
+    }
+
+    [Fact]
+    public async Task GetCompletedTasksAsync_WhenNoCompletedTasks_ShouldReturnEmptyCollection()
+    {
+        // Arrange
+        var task = TaskItem.Create("Task 1", "Description 1");
+        await _repository.AddAsync(task);
+        // Don't complete the task
+
+        // Act
+        var result = await _repository.GetCompletedTasksAsync();
+
+        // Assert
+        Assert.NotNull(result);
+        Assert.Empty(result);
+    }
+
     public void Dispose()
     {
         _context.Dispose();

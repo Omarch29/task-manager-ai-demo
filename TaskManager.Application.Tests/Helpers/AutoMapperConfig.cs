@@ -17,14 +17,18 @@ public static class AutoMapperConfig
                 source.Id,
                 source.Title,
                 source.Description,
-                source.CreatedAt));
+                source.CreatedAt,
+                source.IsCompleted,
+                source.CompletedAt));
                 
         mockMapper.Setup(m => m.Map<IEnumerable<TaskDto>>(It.IsAny<IEnumerable<TaskItem>>()))
             .Returns((IEnumerable<TaskItem> source) => source.Select(item => new TaskDto(
                 item.Id,
                 item.Title,
                 item.Description,
-                item.CreatedAt)));
+                item.CreatedAt,
+                item.IsCompleted,
+                item.CompletedAt)));
         
         return mockMapper.Object;
     }

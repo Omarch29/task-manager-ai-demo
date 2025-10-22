@@ -57,3 +57,156 @@
     @apply bg-background text-foreground;
   }
 }
+
+@layer components {
+  /* Task completion states */
+  .task-completed {
+    @apply bg-green-50 border-green-200 dark:bg-green-950 dark:border-green-800;
+  }
+  
+  .task-completed-title {
+    @apply text-green-800 dark:text-green-200 line-through decoration-2 decoration-green-600;
+  }
+  
+  .task-completed-description {
+    @apply text-green-700 dark:text-green-300 opacity-75;
+  }
+  
+  .task-pending {
+    @apply bg-card border-border hover:bg-accent/50 transition-colors duration-200;
+  }
+  
+  .task-pending-title {
+    @apply text-foreground;
+  }
+  
+  .task-pending-description {
+    @apply text-muted-foreground;
+  }
+  
+  /* Completion status indicators */
+  .completion-indicator {
+    @apply flex items-center text-sm font-medium;
+  }
+  
+  .completion-indicator-completed {
+    @apply text-green-600 dark:text-green-400;
+  }
+  
+  .completion-indicator-pending {
+    @apply text-muted-foreground;
+  }
+  
+  /* Completion date formatting */
+  .completion-date {
+    @apply text-xs text-green-600 dark:text-green-400 font-medium;
+  }
+  
+  .creation-date {
+    @apply text-xs text-muted-foreground;
+  }
+  
+  /* Task completion button states */
+  .completion-button {
+    @apply transition-all duration-200 ease-in-out;
+  }
+  
+  .completion-button:hover {
+    @apply scale-105 shadow-md;
+  }
+  
+  .completion-button:active {
+    @apply scale-95;
+  }
+  
+  .completion-button-loading {
+    @apply opacity-75 cursor-not-allowed;
+  }
+  
+  /* Task card hover effects */
+  .task-card {
+    @apply transition-all duration-200 ease-in-out;
+  }
+  
+  .task-card:hover {
+    @apply shadow-lg transform translate-y-[-2px];
+  }
+  
+  .task-card-completed:hover {
+    @apply shadow-lg shadow-green-200/50 dark:shadow-green-900/50;
+  }
+  
+  .task-card-pending:hover {
+    @apply shadow-lg shadow-gray-200/50 dark:shadow-gray-800/50;
+  }
+  
+  /* Completion animation */
+  .completion-animation {
+    @apply animate-pulse;
+  }
+  
+  /* Status badge styles */
+  .status-badge {
+    @apply inline-flex items-center px-2 py-1 rounded-full text-xs font-medium;
+  }
+  
+  .status-badge-completed {
+    @apply bg-green-100 text-green-800 dark:bg-green-900 dark:text-green-200;
+  }
+  
+  .status-badge-pending {
+    @apply bg-gray-100 text-gray-800 dark:bg-gray-800 dark:text-gray-200;
+  }
+  
+  /* Completion progress indicator */
+  .completion-progress {
+    @apply relative overflow-hidden;
+  }
+  
+  .completion-progress::after {
+    content: '';
+    @apply absolute inset-0 bg-gradient-to-r from-transparent via-white/20 to-transparent;
+    transform: translateX(-100%);
+    animation: shimmer 2s infinite;
+  }
+  
+  @keyframes shimmer {
+    0% {
+      transform: translateX(-100%);
+    }
+    100% {
+      transform: translateX(100%);
+    }
+  }
+  
+  /* Interactive states for completion buttons */
+  .completion-button-primary {
+    @apply bg-green-600 hover:bg-green-700 text-white border-green-600 hover:border-green-700;
+  }
+  
+  .completion-button-outline {
+    @apply border-green-600 text-green-600 hover:bg-green-600 hover:text-white dark:border-green-400 dark:text-green-400 dark:hover:bg-green-400 dark:hover:text-green-900;
+  }
+  
+  /* Focus states for accessibility */
+  .completion-button:focus-visible {
+    @apply ring-2 ring-green-500 ring-offset-2 dark:ring-offset-gray-900;
+  }
+  
+  /* Completion celebration effect */
+  .completion-celebration {
+    animation: celebrate 0.6s ease-out;
+  }
+  
+  @keyframes celebrate {
+    0% {
+      transform: scale(1);
+    }
+    50% {
+      transform: scale(1.05);
+    }
+    100% {
+      transform: scale(1);
+    }
+  }
+}

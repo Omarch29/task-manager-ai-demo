@@ -4,5 +4,7 @@ public record TaskDto(
     int Id,
     string Title,
     string Description,
-    DateTime CreatedAt
+    DateTime CreatedAt,
+    bool IsCompleted,
+    DateTime? CompletedAt
 );

@@ -33,4 +33,31 @@ public class TaskRepository : ITaskRepository
         await _context.SaveChangesAsync();
         return task;
     }
+
+    public async Task<TaskItem> UpdateAsync(TaskItem task)
+    {
+        _context.Tasks.Update(task);
+        await _context.SaveChangesAsync();
+        return task;
+    }
+
+    public async Task<IEnumerable<TaskItem>> GetCompletedTasksAsync(DateTime? fromDate = null, DateTime? toDate = null)
+    {
+        var query = _context.Tasks
+            .Where(t => t.IsCompleted);
+
+        if (fromDate.HasValue)
+        {
+            query = query.Where(t => t.CompletedAt >= fromDate.Value);
+        }
+
+        if (toDate.HasValue)
+        {
+            query = query.Where(t => t.CompletedAt <= toDate.Value);
+        }
+
+        return await query
+            .OrderByDescending(t => t.CompletedAt)
+            .ToListAsync();
+    }
 }

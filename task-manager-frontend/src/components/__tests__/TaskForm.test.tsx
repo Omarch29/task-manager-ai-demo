@@ -42,7 +42,9 @@ describe('TaskForm', () => {
       id: 1,
       title: 'Test Task',
       description: 'Test Description',
-      createdAt: new Date().toISOString()
+      createdAt: new Date().toISOString(),
+      isCompleted: false,
+      completedAt: undefined
     })
 
     const user = userEvent.setup()
@@ -90,7 +92,9 @@ describe('TaskForm', () => {
       id: 1,
       title: 'Test Task',
       description: 'Test Description',
-      createdAt: new Date().toISOString()
+      createdAt: new Date().toISOString(),
+      isCompleted: false,
+      completedAt: undefined
     })
 
     const user = userEvent.setup()

@@ -2,6 +2,7 @@ using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.AspNetCore.SignalR.Client;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using System.Net.Http.Json;
 using TaskManager.Application.Tasks.DTOs;
@@ -43,6 +44,16 @@ public class TaskHubIntegrationTests : IClassFixture<WebApplicationFactory<Progr
                 {
                     options.UseInMemoryDatabase("TestDb_SignalR_" + Guid.NewGuid());
                 });
+            })
+            .ConfigureAppConfiguration((context, config) =>
+            {
+                // Add test configuration to disable AI service validation
+                config.AddInMemoryCollection(new Dictionary<string, string?>
+                {
+                    ["AiService:ApiKey"] = "test-api-key",
+                    ["AiService:BaseUrl"] = "https://test.openai.com",
+                    ["AiService:Model"] = "gpt-3.5-turbo"
+                });
             });
         });
 
@@ -80,6 +91,16 @@ public class TaskHubIntegrationTests : IClassFixture<WebApplicationFactory<Progr
 
         // Act & Assert - Should not throw
         await _hubConnection.InvokeAsync("JoinTaskGroup");
+    }
+
+    [Fact]
+    public async Task TaskHub_JoinCompletedTasksGroup_DoesNotThrowException()
+    {
+        // Arrange
+        _hubConnection = await CreateHubConnectionAsync();
+
+        // Act & Assert - Should not throw
+        await _hubConnection.InvokeAsync("JoinCompletedTasksGroup");
     }
 
     [Fact]
@@ -155,6 +176,99 @@ public class TaskHubIntegrationTests : IClassFixture<WebApplicationFactory<Progr
         {
             Assert.Equal("Multi-Client Test", task.Title);
             Assert.Equal("Multi-Client Description", task.Description);
+        });
+
+        // Cleanup
+        await connection1.DisposeAsync();
+        await connection2.DisposeAsync();
+    }
+
+    [Fact]
+    public async Task TaskHub_ReceivesTaskCompletedEvent_WhenTaskIsCompleted()
+    {
+        // Arrange
+        _hubConnection = await CreateHubConnectionAsync();
+        await _hubConnection.InvokeAsync("JoinTaskGroup");
+        await _hubConnection.InvokeAsync("JoinCompletedTasksGroup");
+
+        // First create a task
+        var createTaskDto = new CreateTaskDto("Task to Complete", "Task Description");
+        var createResponse = await _httpClient.PostAsJsonAsync("/api/tasks", createTaskDto);
+        createResponse.EnsureSuccessStatusCode();
+        var createdTask = await createResponse.Content.ReadFromJsonAsync<TaskDto>();
+
+        TaskDto? receivedCompletedTask = null;
+        var taskCompletedEvent = new TaskCompletionSource<bool>();
+
+        _hubConnection.On<TaskDto>("TaskCompleted", (task) =>
+        {
+            receivedCompletedTask = task;
+            taskCompletedEvent.SetResult(true);
+        });
+
+        // Act - Complete the task via HTTP API
+        var completeResponse = await _httpClient.PutAsync($"/api/tasks/{createdTask!.Id}/complete", null);
+        completeResponse.EnsureSuccessStatusCode();
+
+        // Wait for SignalR event (with timeout)
+        var eventReceived = await taskCompletedEvent.Task.WaitAsync(TimeSpan.FromSeconds(5));
+
+        // Assert
+        Assert.True(eventReceived);
+        Assert.NotNull(receivedCompletedTask);
+        Assert.Equal(createdTask.Id, receivedCompletedTask.Id);
+        Assert.True(receivedCompletedTask.IsCompleted);
+        Assert.NotNull(receivedCompletedTask.CompletedAt);
+    }
+
+    [Fact]
+    public async Task TaskHub_MultipleClients_AllReceiveTaskCompletedEvent()
+    {
+        // Arrange
+        var connection1 = await CreateHubConnectionAsync();
+        var connection2 = await CreateHubConnectionAsync();
+        
+        await connection1.InvokeAsync("JoinCompletedTasksGroup");
+        await connection2.InvokeAsync("JoinCompletedTasksGroup");
+
+        // First create a task
+        var createTaskDto = new CreateTaskDto("Multi-Client Complete Test", "Multi-Client Description");
+        var createResponse = await _httpClient.PostAsJsonAsync("/api/tasks", createTaskDto);
+        createResponse.EnsureSuccessStatusCode();
+        var createdTask = await createResponse.Content.ReadFromJsonAsync<TaskDto>();
+
+        var receivedTasks = new List<TaskDto>();
+        var tasksCompletedEvent = new TaskCompletionSource<bool>();
+        var receivedCount = 0;
+
+        void OnTaskCompleted(TaskDto task)
+        {
+            receivedTasks.Add(task);
+            Interlocked.Increment(ref receivedCount);
+            if (receivedCount >= 2) // Both clients received the event
+            {
+                tasksCompletedEvent.SetResult(true);
+            }
+        }
+
+        connection1.On<TaskDto>("TaskCompleted", OnTaskCompleted);
+        connection2.On<TaskDto>("TaskCompleted", OnTaskCompleted);
+
+        // Act - Complete the task via HTTP API
+        var completeResponse = await _httpClient.PutAsync($"/api/tasks/{createdTask!.Id}/complete", null);
+        completeResponse.EnsureSuccessStatusCode();
+
+        // Wait for SignalR events (with timeout)
+        var eventsReceived = await tasksCompletedEvent.Task.WaitAsync(TimeSpan.FromSeconds(5));
+
+        // Assert
+        Assert.True(eventsReceived);
+        Assert.Equal(2, receivedTasks.Count);
+        Assert.All(receivedTasks, task =>
+        {
+            Assert.Equal(createdTask.Id, task.Id);
+            Assert.True(task.IsCompleted);
+            Assert.NotNull(task.CompletedAt);
         });
 
         // Cleanup

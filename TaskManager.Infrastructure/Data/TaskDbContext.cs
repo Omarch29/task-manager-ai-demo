@@ -27,6 +27,13 @@ public class TaskDbContext : DbContext
             
             entity.Property(e => e.CreatedAt)
                 .IsRequired();
+            
+            entity.Property(e => e.IsCompleted)
+                .IsRequired()
+                .HasDefaultValue(false);
+            
+            entity.Property(e => e.CompletedAt)
+                .IsRequired(false);
         });
 
         base.OnModelCreating(modelBuilder);

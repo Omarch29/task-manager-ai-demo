@@ -12,6 +12,7 @@ interface UseSignalRReturn {
 
 interface SignalREvents {
   onTaskAdded?: (task: Task) => void;
+  onTaskCompleted?: (task: Task) => void;
 }
 
 const SIGNALR_URL = import.meta.env.VITE_SIGNALR_URL || 'https://localhost:7001/taskHub';
@@ -139,12 +140,25 @@ export const useSignalR = (events: SignalREvents = {}): UseSignalRReturn => {
     if (events.onTaskAdded) {
       newConnection.on('TaskAdded', events.onTaskAdded);
     }
+    
+    if (events.onTaskCompleted) {
+      newConnection.on('TaskCompleted', events.onTaskCompleted);
+    }
 
     // Start the connection
     startConnection(newConnection);
 
     return () => {
-      // Clean up
+      // Clean up event listeners
+      if (events.onTaskAdded) {
+        newConnection.off('TaskAdded');
+      }
+      
+      if (events.onTaskCompleted) {
+        newConnection.off('TaskCompleted');
+      }
+      
+      // Clean up connection
       if (reconnectTimeoutRef.current) {
         clearTimeout(reconnectTimeoutRef.current);
       }
@@ -155,7 +169,7 @@ export const useSignalR = (events: SignalREvents = {}): UseSignalRReturn => {
         });
       }
     };
-  }, [createConnection, startConnection, events.onTaskAdded]);
+  }, [createConnection, startConnection, events.onTaskAdded, events.onTaskCompleted]);
 
   const isConnected = connectionState === HubConnectionState.Connected;
 

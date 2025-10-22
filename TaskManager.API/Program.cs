@@ -171,6 +171,58 @@ app.MapPost("/api/tasks", async (CreateTaskDto dto, IMediator mediator, IHubCont
 .Produces(400)
 .Produces(500);
 
+app.MapPut("/api/tasks/{id}/complete", async (int id, IMediator mediator, IHubContext<TaskHub> hubContext) =>
+{
+    try
+    {
+        var command = new CompleteTaskCommand(id);
+        var completedTask = await mediator.Send(command);
+        
+        // Broadcast the task completion to all connected clients
+        await hubContext.Clients.Group("TaskUpdates").SendAsync("TaskCompleted", completedTask);
+        await hubContext.Clients.Group("CompletedTasks").SendAsync("TaskCompleted", completedTask);
+        
+        return Results.Ok(completedTask);
+    }
+    catch (InvalidOperationException ex) when (ex.Message.Contains("not found"))
+    {
+        return Results.NotFound(new { Error = ex.Message });
+    }
+    catch (InvalidOperationException ex)
+    {
+        return Results.BadRequest(new { Error = ex.Message });
+    }
+})
+.WithName("CompleteTask")
+.WithSummary("Mark a task as completed")
+.WithDescription("Marks a specific task as completed and broadcasts the completion event to all connected clients via SignalR")
+.WithTags("Tasks")
+.Produces<TaskDto>(200)
+.Produces(400)
+.Produces(404)
+.Produces(500);
+
+app.MapGet("/api/tasks/completed", async (DateTime? fromDate, DateTime? toDate, IMediator mediator) =>
+{
+    try
+    {
+        var query = new GetCompletedTasksQuery(fromDate, toDate);
+        var completedTasks = await mediator.Send(query);
+        return Results.Ok(completedTasks);
+    }
+    catch (ArgumentException ex)
+    {
+        return Results.BadRequest(new { Error = ex.Message });
+    }
+})
+.WithName("GetCompletedTasks")
+.WithSummary("Get completed tasks")
+.WithDescription("Retrieves completed tasks with optional date filtering. Use fromDate and toDate query parameters to filter by completion date range.")
+.WithTags("Tasks")
+.Produces<IEnumerable<TaskDto>>(200)
+.Produces(400)
+.Produces(500);
+
 app.MapPost("/api/tasks/summarize", async (IMediator mediator) =>
 {
     var summary = await mediator.Send(new SummarizeTasksCommand());

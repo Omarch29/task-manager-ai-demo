@@ -1,6 +1,7 @@
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using System.Net.Http.Json;
 using System.Text.Json;
@@ -41,6 +42,16 @@ public class TaskApiIntegrationTests : IClassFixture<WebApplicationFactory<Progr
                 services.AddDbContext<TaskDbContext>(options =>
                 {
                     options.UseInMemoryDatabase("TestDb_" + Guid.NewGuid());
+                });
+            })
+            .ConfigureAppConfiguration((context, config) =>
+            {
+                // Add test configuration to disable AI service validation
+                config.AddInMemoryCollection(new Dictionary<string, string?>
+                {
+                    ["AiService:ApiKey"] = "test-api-key",
+                    ["AiService:BaseUrl"] = "https://test.openai.com",
+                    ["AiService:Model"] = "gpt-3.5-turbo"
                 });
             });
         });
@@ -273,4 +284,394 @@ public class TaskApiIntegrationTests : IClassFixture<WebApplicationFactory<Progr
         Assert.NotNull(allTasks);
         Assert.Equal(5, allTasks.Length);
     }
+
+    #region Task Completion API Tests
+
+    [Fact]
+    public async Task CompleteTask_WithValidTaskId_ReturnsCompletedTask()
+    {
+        // Create a fresh client for this test to avoid database conflicts
+        using var factory = _factory.WithWebHostBuilder(builder =>
+        {
+            builder.ConfigureServices(services =>
+            {
+                var descriptor = services.SingleOrDefault(
+                    d => d.ServiceType == typeof(DbContextOptions<TaskDbContext>));
+                if (descriptor != null)
+                {
+                    services.Remove(descriptor);
+                }
+
+                services.AddDbContext<TaskDbContext>(options =>
+                {
+                    options.UseInMemoryDatabase("CompleteTaskTest_" + Guid.NewGuid());
+                });
+            });
+        });
+        
+        using var client = factory.CreateClient();
+        
+        // Arrange - Create a task first
+        var createTaskDto = new CreateTaskDto("Task to Complete", "Task Description");
+        var createResponse = await client.PostAsJsonAsync("/api/tasks", createTaskDto);
+        createResponse.EnsureSuccessStatusCode();
+        var createdTask = JsonSerializer.Deserialize<TaskDto>(
+            await createResponse.Content.ReadAsStringAsync(),
+            new JsonSerializerOptions { PropertyNameCaseInsensitive = true });
+
+        // Act - Complete the task
+        var completeResponse = await client.PutAsync($"/api/tasks/{createdTask!.Id}/complete", null);
+
+        // Assert
+        completeResponse.EnsureSuccessStatusCode();
+        var content = await completeResponse.Content.ReadAsStringAsync();
+        var completedTask = JsonSerializer.Deserialize<TaskDto>(content, new JsonSerializerOptions
+        {
+            PropertyNameCaseInsensitive = true
+        });
+
+        Assert.NotNull(completedTask);
+        Assert.Equal(createdTask.Id, completedTask.Id);
+        Assert.True(completedTask.IsCompleted);
+        Assert.NotNull(completedTask.CompletedAt);
+        Assert.True(completedTask.CompletedAt <= DateTime.UtcNow);
+    }
+
+    [Fact]
+    public async Task CompleteTask_WithNonExistentTaskId_ReturnsNotFound()
+    {
+        // Act
+        var response = await _client.PutAsync("/api/tasks/999/complete", null);
+
+        // Assert
+        Assert.Equal(System.Net.HttpStatusCode.NotFound, response.StatusCode);
+    }
+
+    [Fact]
+    public async Task CompleteTask_WithAlreadyCompletedTask_ReturnsBadRequest()
+    {
+        // Create a fresh client for this test to avoid database conflicts
+        using var factory = _factory.WithWebHostBuilder(builder =>
+        {
+            builder.ConfigureServices(services =>
+            {
+                var descriptor = services.SingleOrDefault(
+                    d => d.ServiceType == typeof(DbContextOptions<TaskDbContext>));
+                if (descriptor != null)
+                {
+                    services.Remove(descriptor);
+                }
+
+                services.AddDbContext<TaskDbContext>(options =>
+                {
+                    options.UseInMemoryDatabase("AlreadyCompletedTest_" + Guid.NewGuid());
+                });
+            });
+        });
+        
+        using var client = factory.CreateClient();
+        
+        // Arrange - Create and complete a task
+        var createTaskDto = new CreateTaskDto("Task to Complete Twice", "Task Description");
+        var createResponse = await client.PostAsJsonAsync("/api/tasks", createTaskDto);
+        createResponse.EnsureSuccessStatusCode();
+        var createdTask = JsonSerializer.Deserialize<TaskDto>(
+            await createResponse.Content.ReadAsStringAsync(),
+            new JsonSerializerOptions { PropertyNameCaseInsensitive = true });
+
+        // Complete the task first time
+        var firstCompleteResponse = await client.PutAsync($"/api/tasks/{createdTask!.Id}/complete", null);
+        firstCompleteResponse.EnsureSuccessStatusCode();
+
+        // Act - Try to complete the same task again
+        var secondCompleteResponse = await client.PutAsync($"/api/tasks/{createdTask.Id}/complete", null);
+
+        // Assert
+        Assert.Equal(System.Net.HttpStatusCode.BadRequest, secondCompleteResponse.StatusCode);
+    }
+
+    [Fact]
+    public async Task CompleteTask_WithInvalidTaskId_ReturnsBadRequest()
+    {
+        // Act
+        var response = await _client.PutAsync("/api/tasks/invalid/complete", null);
+
+        // Assert
+        Assert.Equal(System.Net.HttpStatusCode.BadRequest, response.StatusCode);
+    }
+
+    [Fact]
+    public async Task GetCompletedTasks_WhenNoCompletedTasks_ReturnsEmptyArray()
+    {
+        // Create a fresh client for this test to avoid database conflicts
+        using var factory = _factory.WithWebHostBuilder(builder =>
+        {
+            builder.ConfigureServices(services =>
+            {
+                var descriptor = services.SingleOrDefault(
+                    d => d.ServiceType == typeof(DbContextOptions<TaskDbContext>));
+                if (descriptor != null)
+                {
+                    services.Remove(descriptor);
+                }
+
+                services.AddDbContext<TaskDbContext>(options =>
+                {
+                    options.UseInMemoryDatabase("NoCompletedTasksTest_" + Guid.NewGuid());
+                });
+            });
+        });
+        
+        using var client = factory.CreateClient();
+        
+        // Act
+        var response = await client.GetAsync("/api/tasks/completed");
+
+        // Assert
+        response.EnsureSuccessStatusCode();
+        var content = await response.Content.ReadAsStringAsync();
+        var tasks = JsonSerializer.Deserialize<TaskDto[]>(content, new JsonSerializerOptions
+        {
+            PropertyNameCaseInsensitive = true
+        });
+
+        Assert.NotNull(tasks);
+        Assert.Empty(tasks);
+    }
+
+    [Fact]
+    public async Task GetCompletedTasks_WithCompletedTasks_ReturnsCompletedTasksOnly()
+    {
+        // Create a fresh client for this test to avoid database conflicts
+        using var factory = _factory.WithWebHostBuilder(builder =>
+        {
+            builder.ConfigureServices(services =>
+            {
+                var descriptor = services.SingleOrDefault(
+                    d => d.ServiceType == typeof(DbContextOptions<TaskDbContext>));
+                if (descriptor != null)
+                {
+                    services.Remove(descriptor);
+                }
+
+                services.AddDbContext<TaskDbContext>(options =>
+                {
+                    options.UseInMemoryDatabase("CompletedTasksTest_" + Guid.NewGuid());
+                });
+            });
+        });
+        
+        using var client = factory.CreateClient();
+        
+        // Arrange - Create multiple tasks and complete some
+        var task1Response = await client.PostAsJsonAsync("/api/tasks", new CreateTaskDto("Task 1", "Description 1"));
+        var task2Response = await client.PostAsJsonAsync("/api/tasks", new CreateTaskDto("Task 2", "Description 2"));
+        var task3Response = await client.PostAsJsonAsync("/api/tasks", new CreateTaskDto("Task 3", "Description 3"));
+
+        task1Response.EnsureSuccessStatusCode();
+        task2Response.EnsureSuccessStatusCode();
+        task3Response.EnsureSuccessStatusCode();
+
+        var task1 = JsonSerializer.Deserialize<TaskDto>(
+            await task1Response.Content.ReadAsStringAsync(),
+            new JsonSerializerOptions { PropertyNameCaseInsensitive = true });
+        var task2 = JsonSerializer.Deserialize<TaskDto>(
+            await task2Response.Content.ReadAsStringAsync(),
+            new JsonSerializerOptions { PropertyNameCaseInsensitive = true });
+
+        // Complete only task1 and task2
+        await client.PutAsync($"/api/tasks/{task1!.Id}/complete", null);
+        await client.PutAsync($"/api/tasks/{task2!.Id}/complete", null);
+
+        // Act
+        var response = await client.GetAsync("/api/tasks/completed");
+
+        // Assert
+        response.EnsureSuccessStatusCode();
+        var content = await response.Content.ReadAsStringAsync();
+        var completedTasks = JsonSerializer.Deserialize<TaskDto[]>(content, new JsonSerializerOptions
+        {
+            PropertyNameCaseInsensitive = true
+        });
+
+        Assert.NotNull(completedTasks);
+        Assert.Equal(2, completedTasks.Length);
+        Assert.All(completedTasks, task => Assert.True(task.IsCompleted));
+        Assert.All(completedTasks, task => Assert.NotNull(task.CompletedAt));
+        Assert.Contains(completedTasks, task => task.Id == task1.Id);
+        Assert.Contains(completedTasks, task => task.Id == task2.Id);
+    }
+
+    [Fact]
+    public async Task GetCompletedTasks_WithDateFilter_ReturnsFilteredTasks()
+    {
+        // Create a fresh client for this test to avoid database conflicts
+        using var factory = _factory.WithWebHostBuilder(builder =>
+        {
+            builder.ConfigureServices(services =>
+            {
+                var descriptor = services.SingleOrDefault(
+                    d => d.ServiceType == typeof(DbContextOptions<TaskDbContext>));
+                if (descriptor != null)
+                {
+                    services.Remove(descriptor);
+                }
+
+                services.AddDbContext<TaskDbContext>(options =>
+                {
+                    options.UseInMemoryDatabase("DateFilterTest_" + Guid.NewGuid());
+                });
+            });
+        });
+        
+        using var client = factory.CreateClient();
+        
+        // Arrange - Create and complete tasks
+        var taskResponse = await client.PostAsJsonAsync("/api/tasks", new CreateTaskDto("Task for Date Filter", "Description"));
+        taskResponse.EnsureSuccessStatusCode();
+        var task = JsonSerializer.Deserialize<TaskDto>(
+            await taskResponse.Content.ReadAsStringAsync(),
+            new JsonSerializerOptions { PropertyNameCaseInsensitive = true });
+
+        await client.PutAsync($"/api/tasks/{task!.Id}/complete", null);
+
+        // Act - Get completed tasks with date filter (today)
+        var today = DateTime.UtcNow.Date;
+        var tomorrow = today.AddDays(1);
+        var response = await client.GetAsync($"/api/tasks/completed?fromDate={today:yyyy-MM-dd}&toDate={tomorrow:yyyy-MM-dd}");
+
+        // Assert
+        response.EnsureSuccessStatusCode();
+        var content = await response.Content.ReadAsStringAsync();
+        var completedTasks = JsonSerializer.Deserialize<TaskDto[]>(content, new JsonSerializerOptions
+        {
+            PropertyNameCaseInsensitive = true
+        });
+
+        Assert.NotNull(completedTasks);
+        Assert.Single(completedTasks);
+        Assert.Equal(task.Id, completedTasks[0].Id);
+    }
+
+    [Fact]
+    public async Task GetCompletedTasks_WithInvalidDateRange_ReturnsBadRequest()
+    {
+        // Act - fromDate is after toDate
+        var response = await _client.GetAsync("/api/tasks/completed?fromDate=2023-12-31&toDate=2023-01-01");
+
+        // Assert
+        Assert.Equal(System.Net.HttpStatusCode.BadRequest, response.StatusCode);
+    }
+
+    [Fact]
+    public async Task GetCompletedTasks_WithInvalidDateFormat_ReturnsBadRequest()
+    {
+        // Act
+        var response = await _client.GetAsync("/api/tasks/completed?fromDate=invalid-date");
+
+        // Assert
+        Assert.Equal(System.Net.HttpStatusCode.BadRequest, response.StatusCode);
+    }
+
+    [Fact]
+    public async Task GetCompletedTasks_WithOnlyFromDate_ReturnsTasksFromDate()
+    {
+        // Create a fresh client for this test to avoid database conflicts
+        using var factory = _factory.WithWebHostBuilder(builder =>
+        {
+            builder.ConfigureServices(services =>
+            {
+                var descriptor = services.SingleOrDefault(
+                    d => d.ServiceType == typeof(DbContextOptions<TaskDbContext>));
+                if (descriptor != null)
+                {
+                    services.Remove(descriptor);
+                }
+
+                services.AddDbContext<TaskDbContext>(options =>
+                {
+                    options.UseInMemoryDatabase("FromDateOnlyTest_" + Guid.NewGuid());
+                });
+            });
+        });
+        
+        using var client = factory.CreateClient();
+        
+        // Arrange - Create and complete a task
+        var taskResponse = await client.PostAsJsonAsync("/api/tasks", new CreateTaskDto("Task for From Date", "Description"));
+        taskResponse.EnsureSuccessStatusCode();
+        var task = JsonSerializer.Deserialize<TaskDto>(
+            await taskResponse.Content.ReadAsStringAsync(),
+            new JsonSerializerOptions { PropertyNameCaseInsensitive = true });
+
+        await client.PutAsync($"/api/tasks/{task!.Id}/complete", null);
+
+        // Act - Get completed tasks with only fromDate (today)
+        var today = DateTime.UtcNow.Date;
+        var response = await client.GetAsync($"/api/tasks/completed?fromDate={today:yyyy-MM-dd}");
+
+        // Assert
+        response.EnsureSuccessStatusCode();
+        var content = await response.Content.ReadAsStringAsync();
+        var completedTasks = JsonSerializer.Deserialize<TaskDto[]>(content, new JsonSerializerOptions
+        {
+            PropertyNameCaseInsensitive = true
+        });
+
+        Assert.NotNull(completedTasks);
+        Assert.Single(completedTasks);
+        Assert.Equal(task.Id, completedTasks[0].Id);
+    }
+
+    [Fact]
+    public async Task GetCompletedTasks_WithOnlyToDate_ReturnsTasksUpToDate()
+    {
+        // Create a fresh client for this test to avoid database conflicts
+        using var factory = _factory.WithWebHostBuilder(builder =>
+        {
+            builder.ConfigureServices(services =>
+            {
+                var descriptor = services.SingleOrDefault(
+                    d => d.ServiceType == typeof(DbContextOptions<TaskDbContext>));
+                if (descriptor != null)
+                {
+                    services.Remove(descriptor);
+                }
+
+                services.AddDbContext<TaskDbContext>(options =>
+                {
+                    options.UseInMemoryDatabase("ToDateOnlyTest_" + Guid.NewGuid());
+                });
+            });
+        });
+        
+        using var client = factory.CreateClient();
+        
+        // Arrange - Create and complete a task
+        var taskResponse = await client.PostAsJsonAsync("/api/tasks", new CreateTaskDto("Task for To Date", "Description"));
+        taskResponse.EnsureSuccessStatusCode();
+        var task = JsonSerializer.Deserialize<TaskDto>(
+            await taskResponse.Content.ReadAsStringAsync(),
+            new JsonSerializerOptions { PropertyNameCaseInsensitive = true });
+
+        await client.PutAsync($"/api/tasks/{task!.Id}/complete", null);
+
+        // Act - Get completed tasks with only toDate (tomorrow)
+        var tomorrow = DateTime.UtcNow.Date.AddDays(1);
+        var response = await client.GetAsync($"/api/tasks/completed?toDate={tomorrow:yyyy-MM-dd}");
+
+        // Assert
+        response.EnsureSuccessStatusCode();
+        var content = await response.Content.ReadAsStringAsync();
+        var completedTasks = JsonSerializer.Deserialize<TaskDto[]>(content, new JsonSerializerOptions
+        {
+            PropertyNameCaseInsensitive = true
+        });
+
+        Assert.NotNull(completedTasks);
+        Assert.Single(completedTasks);
+        Assert.Equal(task.Id, completedTasks[0].Id);
+    }
+
+    #endregion
 }

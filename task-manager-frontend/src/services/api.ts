@@ -1,5 +1,5 @@
 import axios, { AxiosResponse } from 'axios';
-import { Task, CreateTaskRequest, SummaryResponse } from '../types/task';
+import { Task, CreateTaskRequest, SummaryResponse, CompletedTasksFilter } from '../types/task';
 
 const API_BASE_URL = import.meta.env.VITE_API_BASE_URL || 'https://localhost:7001/api';
 
@@ -75,6 +75,63 @@ export class ApiService {
         throw new Error(error.userMessage);
       }
       throw new Error('Failed to generate AI summary');
+    }
+  }
+
+  /**
+   * Mark a task as completed
+   */
+  static async completeTask(taskId: number): Promise<Task> {
+    try {
+      const response = await apiClient.put<Task>(`/tasks/${taskId}/complete`);
+      return response.data;
+    } catch (error: any) {
+      console.error('Failed to complete task:', error);
+      
+      // Handle specific error cases
+      if (error.response?.status === 404) {
+        throw new Error('Task not found');
+      }
+      if (error.response?.status === 400) {
+        throw new Error(error.response.data?.message || 'Task cannot be completed');
+      }
+      if (error.userMessage) {
+        throw new Error(error.userMessage);
+      }
+      throw new Error('Failed to complete task');
+    }
+  }
+
+  /**
+   * Get completed tasks with optional date filtering
+   */
+  static async getCompletedTasks(filter?: CompletedTasksFilter): Promise<Task[]> {
+    try {
+      const params = new URLSearchParams();
+      
+      if (filter?.fromDate) {
+        params.append('fromDate', filter.fromDate);
+      }
+      if (filter?.toDate) {
+        params.append('toDate', filter.toDate);
+      }
+
+      const queryString = params.toString();
+      const url = queryString ? `/tasks/completed?${queryString}` : '/tasks/completed';
+      
+      const response = await apiClient.get<Task[]>(url);
+      return response.data;
+    } catch (error: any) {
+      console.error('Failed to fetch completed tasks:', error);
+      
+      // Handle specific error cases
+      if (error.response?.status === 400) {
+        throw new Error(error.response.data?.message || 'Invalid date range parameters');
+      }
+      if (error.userMessage) {
+        throw new Error(error.userMessage);
+      }
+      throw new Error('Failed to fetch completed tasks');
     }
   }
 }
