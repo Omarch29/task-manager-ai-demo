@@ -113,11 +113,31 @@ app.MapGet("/", () => Results.Redirect("/docs"))
     .WithName("Root")
     .ExcludeFromDescription();
 
-app.MapGet("/docs", () => Results.File("wwwroot/scalar.html", "text/html"))
-    .WithName("ApiDocumentation")
-    .WithSummary("API Documentation")
-    .WithDescription("Interactive API documentation powered by Scalar")
-    .ExcludeFromDescription();
+app.MapGet("/docs", async (IWebHostEnvironment env) =>
+{
+    var webRootPath = env.WebRootPath ?? Path.Combine(env.ContentRootPath, "wwwroot");
+    var filePath = Path.Combine(webRootPath, "scalar.html");
+    
+    if (File.Exists(filePath))
+    {
+        var content = await File.ReadAllTextAsync(filePath);
+        return Results.Content(content, "text/html");
+    }
+    
+    // Fallback: try from content root
+    var fallbackPath = Path.Combine(env.ContentRootPath, "wwwroot", "scalar.html");
+    if (File.Exists(fallbackPath))
+    {
+        var content = await File.ReadAllTextAsync(fallbackPath);
+        return Results.Content(content, "text/html");
+    }
+    
+    return Results.NotFound($"Scalar documentation not found. Tried: {filePath}, {fallbackPath}");
+})
+.WithName("ApiDocumentation")
+.WithSummary("API Documentation")
+.WithDescription("Interactive API documentation powered by Scalar")
+.ExcludeFromDescription();
 
 // API Endpoints
 app.MapGet("/api/tasks", async (IMediator mediator) =>
