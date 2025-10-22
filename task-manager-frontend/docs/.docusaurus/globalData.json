@@ -1,0 +1,63 @@
+{
+  "docusaurus-plugin-content-docs": {
+    "default": {
+      "path": "/docs",
+      "versions": [
+        {
+          "name": "current",
+          "label": "Next",
+          "isLast": true,
+          "path": "/docs",
+          "mainDocId": "intro",
+          "docs": [
+            {
+              "id": "components/task-form",
+              "path": "/docs/components/task-form",
+              "sidebar": "tutorialSidebar"
+            },
+            {
+              "id": "components/task-list",
+              "path": "/docs/components/task-list",
+              "sidebar": "tutorialSidebar"
+            },
+            {
+              "id": "components/task-summary",
+              "path": "/docs/components/task-summary",
+              "sidebar": "tutorialSidebar"
+            },
+            {
+              "id": "hooks/use-signalr",
+              "path": "/docs/hooks/use-signalr",
+              "sidebar": "tutorialSidebar"
+            },
+            {
+              "id": "intro",
+              "path": "/docs/intro",
+              "sidebar": "tutorialSidebar"
+            },
+            {
+              "id": "services/api",
+              "path": "/docs/services/api",
+              "sidebar": "tutorialSidebar"
+            },
+            {
+              "id": "types/interfaces",
+              "path": "/docs/types/interfaces",
+              "sidebar": "tutorialSidebar"
+            }
+          ],
+          "draftIds": [],
+          "sidebars": {
+            "tutorialSidebar": {
+              "link": {
+                "path": "/docs/intro",
+                "label": "intro"
+              }
+            }
+          }
+        }
+      ],
+      "breadcrumbs": true
+    }
+  }
+}

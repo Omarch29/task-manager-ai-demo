@@ -1,0 +1,36 @@
+using Microsoft.EntityFrameworkCore;
+using TaskManager.Domain.Entities;
+using TaskManager.Domain.Interfaces;
+using TaskManager.Infrastructure.Data;
+
+namespace TaskManager.Infrastructure.Repositories;
+
+public class TaskRepository : ITaskRepository
+{
+    private readonly TaskDbContext _context;
+
+    public TaskRepository(TaskDbContext context)
+    {
+        _context = context;
+    }
+
+    public async Task<IEnumerable<TaskItem>> GetAllAsync()
+    {
+        return await _context.Tasks
+            .OrderByDescending(t => t.CreatedAt)
+            .ToListAsync();
+    }
+
+    public async Task<TaskItem?> GetByIdAsync(int id)
+    {
+        return await _context.Tasks
+            .FirstOrDefaultAsync(t => t.Id == id);
+    }
+
+    public async Task<TaskItem> AddAsync(TaskItem task)
+    {
+        _context.Tasks.Add(task);
+        await _context.SaveChangesAsync();
+        return task;
+    }
+}

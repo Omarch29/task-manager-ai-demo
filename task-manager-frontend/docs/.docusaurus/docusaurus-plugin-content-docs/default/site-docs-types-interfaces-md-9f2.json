@@ -1,0 +1,20 @@
+{
+  "id": "types/interfaces",
+  "title": "TypeScript Interfaces",
+  "description": "This document describes all TypeScript interfaces and types used throughout the Task Manager Frontend application.",
+  "source": "@site/docs/types/interfaces.md",
+  "sourceDirName": "types",
+  "slug": "/types/interfaces",
+  "permalink": "/docs/types/interfaces",
+  "draft": false,
+  "unlisted": false,
+  "editUrl": "https://github.com/facebook/docusaurus/tree/main/packages/create-docusaurus/templates/shared/docs/types/interfaces.md",
+  "tags": [],
+  "version": "current",
+  "frontMatter": {},
+  "sidebar": "tutorialSidebar",
+  "previous": {
+    "title": "API Service",
+    "permalink": "/docs/services/api"
+  }
+}
