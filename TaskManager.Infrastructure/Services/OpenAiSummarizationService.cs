@@ -131,7 +131,7 @@ public class OpenAiSummarizationService : IAiSummarizationService
             using var cts = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
             cts.CancelAfter(TimeSpan.FromSeconds(10));
             
-            using var response = await _httpClient.PostAsync("/chat/completions", content, cts.Token);
+            using var response = await _httpClient.PostAsync("chat/completions", content, cts.Token);
             
             if (response.IsSuccessStatusCode)
             {
@@ -184,7 +184,9 @@ public class OpenAiSummarizationService : IAiSummarizationService
 
     private void ConfigureHttpClient()
     {
-        _httpClient.BaseAddress = new Uri(_options.BaseUrl);
+        // Ensure the base URL ends with a slash for proper relative path resolution
+        var baseUrl = _options.BaseUrl.TrimEnd('/') + "/";
+        _httpClient.BaseAddress = new Uri(baseUrl);
         _httpClient.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", _options.ApiKey);
         _httpClient.DefaultRequestHeaders.Add("User-Agent", "TaskManager/1.0");
         _httpClient.Timeout = TimeSpan.FromSeconds(_options.TimeoutSeconds);
@@ -316,8 +318,9 @@ SUMMARY:";
             var content = new StringContent(json, Encoding.UTF8, "application/json");
             
             _logger.LogDebug("Sending request to OpenAI API with {TokenCount} max tokens", _options.MaxTokens);
+            _logger.LogDebug("Base URL: {BaseUrl}, Endpoint: chat/completions", _httpClient.BaseAddress);
             
-            var response = await _httpClient.PostAsync("/chat/completions", content, cancellationToken);
+            var response = await _httpClient.PostAsync("chat/completions", content, cancellationToken);
             
             if (!response.IsSuccessStatusCode)
             {

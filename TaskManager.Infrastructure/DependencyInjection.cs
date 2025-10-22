@@ -32,10 +32,14 @@ public static class DependencyInjection
         services.AddScoped<ITaskRepository, TaskRepository>();
 
         // Register AI service configuration
+        services.Configure<AiServiceOptions>(configuration.GetSection(AiServiceOptions.SectionName));
         services.AddAiServiceConfiguration();
 
+        // Register HTTP client for OpenAI service
+        services.AddHttpClient<OpenAiSummarizationService>();
+
         // Register services
-        services.AddScoped<IAiSummarizationService, AiSummarizationService>();
+        services.AddScoped<IAiSummarizationService, OpenAiSummarizationService>();
 
         return services;
     }
