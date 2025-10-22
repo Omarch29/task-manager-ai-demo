@@ -20,7 +20,11 @@ export function TaskList({ refreshTrigger }: TaskListProps) {
     try {
       setError(null);
       const fetchedTasks = await ApiService.getAllTasks();
-      setTasks(fetchedTasks);
+      // Sort tasks by creation date in descending order (newest first)
+      const sortedTasks = fetchedTasks.sort((a, b) => 
+        new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime()
+      );
+      setTasks(sortedTasks);
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Failed to fetch tasks');
     } finally {
@@ -42,7 +46,11 @@ export function TaskList({ refreshTrigger }: TaskListProps) {
           // Check if task already exists to avoid duplicates
           const exists = prevTasks.some(task => task.id === newTask.id);
           if (!exists) {
-            return [...prevTasks, newTask];
+            // Add new task at the beginning (newest first) and maintain sort order
+            const updatedTasks = [newTask, ...prevTasks];
+            return updatedTasks.sort((a, b) => 
+              new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime()
+            );
           }
           return prevTasks;
         });
@@ -65,10 +73,30 @@ export function TaskList({ refreshTrigger }: TaskListProps) {
 
   const formatDate = (dateString: string) => {
     const date = new Date(dateString);
-    return date.toLocaleDateString() + ' ' + date.toLocaleTimeString([], { 
+    const now = new Date();
+    const diffInMinutes = Math.floor((now.getTime() - date.getTime()) / (1000 * 60));
+    const diffInHours = Math.floor(diffInMinutes / 60);
+    const diffInDays = Math.floor(diffInHours / 24);
+
+    let relativeTime = '';
+    if (diffInMinutes < 1) {
+      relativeTime = 'Just now';
+    } else if (diffInMinutes < 60) {
+      relativeTime = `${diffInMinutes}m ago`;
+    } else if (diffInHours < 24) {
+      relativeTime = `${diffInHours}h ago`;
+    } else if (diffInDays < 7) {
+      relativeTime = `${diffInDays}d ago`;
+    } else {
+      relativeTime = date.toLocaleDateString();
+    }
+
+    const fullDate = date.toLocaleDateString() + ' ' + date.toLocaleTimeString([], { 
       hour: '2-digit', 
       minute: '2-digit' 
     });
+
+    return { relativeTime, fullDate };
   };
 
   if (isLoading) {
@@ -122,7 +150,10 @@ export function TaskList({ refreshTrigger }: TaskListProps) {
   return (
     <div className="w-full max-w-2xl mx-auto space-y-4">
       <div className="flex items-center justify-between">
-        <h2 className="text-xl font-semibold">Tasks ({tasks.length})</h2>
+        <div>
+          <h2 className="text-xl font-semibold">Tasks ({tasks.length})</h2>
+          <p className="text-xs text-muted-foreground mt-1">Newest first</p>
+        </div>
         {isConnected && (
           <div className="flex items-center text-sm text-green-600">
             <div className="w-2 h-2 bg-green-500 rounded-full mr-2"></div>
@@ -132,21 +163,27 @@ export function TaskList({ refreshTrigger }: TaskListProps) {
       </div>
       
       <div className="space-y-3">
-        {tasks.map((task) => (
-          <Card key={task.id} className="hover:shadow-md transition-shadow">
-            <CardHeader className="pb-3">
-              <CardTitle className="text-lg">{task.title}</CardTitle>
-              <CardDescription className="text-xs">
-                Created: {formatDate(task.createdAt)}
-              </CardDescription>
-            </CardHeader>
-            <CardContent className="pt-0">
-              <p className="text-sm text-muted-foreground leading-relaxed">
-                {task.description}
-              </p>
-            </CardContent>
-          </Card>
-        ))}
+        {tasks.map((task) => {
+          const dateInfo = formatDate(task.createdAt);
+          return (
+            <Card key={task.id} className="hover:shadow-md transition-shadow">
+              <CardHeader className="pb-3">
+                <CardTitle className="text-lg">{task.title}</CardTitle>
+                <CardDescription className="text-xs">
+                  <span className="font-medium text-primary">{dateInfo.relativeTime}</span>
+                  <span className="text-muted-foreground ml-2" title={dateInfo.fullDate}>
+                    ({dateInfo.fullDate})
+                  </span>
+                </CardDescription>
+              </CardHeader>
+              <CardContent className="pt-0">
+                <p className="text-sm text-muted-foreground leading-relaxed">
+                  {task.description}
+                </p>
+              </CardContent>
+            </Card>
+          );
+        })}
       </div>
     </div>
   );
