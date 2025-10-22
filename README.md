@@ -109,7 +109,15 @@ For a quick demo setup, follow these steps:
    dotnet user-secrets set "AiService:ApiKey" "your-actual-openai-api-key"
    ```
 
-4. **Run the Backend**
+4. **Configure Frontend Environment**
+   ```bash
+   cd task-manager-frontend
+   cp .env.example .env
+   ```
+   
+   The `.env` file contains the backend API URLs. Update if your backend runs on a different port.
+
+5. **Run the Backend**
    ```bash
    dotnet restore
    dotnet build
@@ -117,16 +125,17 @@ For a quick demo setup, follow these steps:
    dotnet run --project TaskManager.API
    ```
 
-5. **Run the Frontend** (in a new terminal)
+6. **Run the Frontend** (in a new terminal)
    ```bash
    cd task-manager-frontend
    npm install
    npm run dev
    ```
 
-6. **Access the Application**
+7. **Access the Application**
    - Frontend: http://localhost:5173
    - API: https://localhost:7001
+   - **API Documentation (Scalar)**: https://localhost:7001/docs
    - Swagger UI: https://localhost:7001/swagger
 
 ## 🛠️ Detailed Setup Instructions
@@ -196,12 +205,19 @@ For a quick demo setup, follow these steps:
    cd task-manager-frontend
    ```
 
-2. **Install dependencies**
+2. **Create environment configuration**
+   ```bash
+   cp .env.example .env
+   ```
+   
+   **Important**: The `.env` file is required and contains the backend API URLs. If your backend runs on a different port than 7001, update the URLs in this file.
+
+3. **Install dependencies**
    ```bash
    npm install
    ```
 
-3. **Start the development server**
+4. **Start the development server**
    ```bash
    npm run dev
    ```
@@ -389,6 +405,16 @@ This application includes AI-powered task summarization using OpenAI's GPT model
 - **Smart recommendations** - Suggests next steps and areas of focus
 - **Fallback support** - Graceful degradation when AI services are unavailable
 
+## 📚 API Documentation & Testing
+
+The API includes comprehensive documentation and testing capabilities:
+
+- **Interactive API Documentation** - Modern Scalar UI at `/docs` for testing endpoints
+- **Traditional Swagger UI** - Available at `/swagger` for OpenAPI specification
+- **Health Check Endpoints** - Monitor system and AI service health at `/api/health`
+- **Real-time Testing** - Test SignalR connections and real-time features
+- **Comprehensive OpenAPI Spec** - Detailed endpoint documentation with examples
+
 ### AI Configuration Options
 
 The AI service can be configured in `appsettings.json`:
@@ -424,8 +450,9 @@ The AI service can be configured in `appsettings.json`:
 - **Network timeouts**: Increase `TimeoutSeconds` in configuration if needed
 
 **Frontend Issues:**
-- **API connection**: Check `VITE_API_BASE_URL` environment variable
-- **SignalR connection**: Ensure backend is running and accessible
+- **Missing .env file**: Copy `.env.example` to `.env` in the `task-manager-frontend` directory
+- **API connection**: Check `VITE_API_BASE_URL` in your `.env` file matches your backend port
+- **SignalR connection**: Ensure backend is running and `VITE_SIGNALR_URL` in `.env` is correct
 - **Build errors**: Clear `node_modules` and reinstall dependencies
 
 ### Getting Help

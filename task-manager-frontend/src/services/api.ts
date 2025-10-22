@@ -1,7 +1,7 @@
 import axios, { AxiosResponse } from 'axios';
 import { Task, CreateTaskRequest, SummaryResponse } from '../types/task';
 
-const API_BASE_URL = 'http://localhost:5000/api';
+const API_BASE_URL = import.meta.env.VITE_API_BASE_URL || 'https://localhost:7001/api';
 
 // Create axios instance with default configuration
 const apiClient = axios.create({
@@ -16,6 +16,15 @@ apiClient.interceptors.response.use(
   (response: AxiosResponse) => response,
   (error) => {
     console.error('API Error:', error.response?.data || error.message);
+    
+    // Enhanced error handling for connection issues
+    if (error.code === 'ERR_NETWORK' || error.code === 'ECONNREFUSED') {
+      const baseUrl = API_BASE_URL.replace('/api', '');
+      const errorMessage = `Could not connect to backend server at ${baseUrl}. Please ensure: 1) Backend is running on port 7001, or 2) Create task-manager-frontend/.env file with VITE_API_BASE_URL=${baseUrl}/api`;
+      console.error('Connection Error:', errorMessage);
+      error.userMessage = errorMessage;
+    }
+    
     return Promise.reject(error);
   }
 );
@@ -28,9 +37,12 @@ export class ApiService {
     try {
       const response = await apiClient.get<Task[]>('/tasks');
       return response.data;
-    } catch (error) {
+    } catch (error: any) {
       console.error('Failed to fetch tasks:', error);
-      throw new Error('Failed to fetch tasks');
+      if (error.userMessage) {
+        throw new Error(error.userMessage);
+      }
+      throw new Error('Failed to fetch tasks from server');
     }
   }
 
@@ -41,8 +53,11 @@ export class ApiService {
     try {
       const response = await apiClient.post<Task>('/tasks', taskData);
       return response.data;
-    } catch (error) {
+    } catch (error: any) {
       console.error('Failed to create task:', error);
+      if (error.userMessage) {
+        throw new Error(error.userMessage);
+      }
       throw new Error('Failed to create task');
     }
   }
@@ -54,9 +69,12 @@ export class ApiService {
     try {
       const response = await apiClient.post<SummaryResponse>('/tasks/summarize');
       return response.data.summary;
-    } catch (error) {
+    } catch (error: any) {
       console.error('Failed to get summary:', error);
-      throw new Error('Failed to generate summary');
+      if (error.userMessage) {
+        throw new Error(error.userMessage);
+      }
+      throw new Error('Failed to generate AI summary');
     }
   }
 }

@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { TaskForm, TaskList, TaskSummary } from './components';
+import { ConnectionStatus } from './components/ConnectionStatus';
 
 function App() {
   const [refreshTrigger, setRefreshTrigger] = useState(0);
@@ -8,6 +9,8 @@ function App() {
     // Trigger a refresh of the task list
     setRefreshTrigger(prev => prev + 1);
   };
+
+  const apiBaseUrl = import.meta.env.VITE_API_BASE_URL || 'https://localhost:7001/api';
 
   return (
     <div className="min-h-screen bg-background">
@@ -20,6 +23,8 @@ function App() {
             Create, view, and manage tasks with live updates and AI summaries
           </p>
         </header>
+
+        <ConnectionStatus apiBaseUrl={apiBaseUrl} />
 
         <div className="grid gap-8 lg:grid-cols-2">
           {/* Left Column - Task Form and Summary */}

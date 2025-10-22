@@ -44,19 +44,28 @@ Keep this terminal open. The API will run on https://localhost:7001
 Open a new terminal:
 ```bash
 cd task-manager-frontend
+cp .env.example .env
 npm install
 npm run dev
 ```
+
+**Important**: The `.env` file is required for the frontend to connect to the backend.
 
 The frontend will run on http://localhost:5173
 
 ## Verify Setup
 
 1. **Frontend**: Open http://localhost:5173
-2. **API**: Open https://localhost:7001/swagger
-3. **Test AI**: Create some tasks, then click "Generate Summary" to test AI integration
+2. **API Documentation**: Open https://localhost:7001/docs (Scalar UI - recommended)
+3. **Alternative API Docs**: Open https://localhost:7001/swagger (Swagger UI)
+4. **Test AI**: Create some tasks, then click "Generate Summary" to test AI integration
 
 ## Troubleshooting
+
+### "Could not connect to backend server"
+- Ensure you created the `.env` file: `cp .env.example .env` in `task-manager-frontend` directory
+- Check that backend is running on https://localhost:7001
+- If backend runs on different port, update `VITE_API_BASE_URL` in `.env` file
 
 ### "AI service authentication failed"
 - Double-check your OpenAI API key is correct
@@ -65,7 +74,7 @@ The frontend will run on http://localhost:5173
 
 ### "Port already in use"
 - Kill any existing processes on ports 7001 or 5173
-- Or change ports in `launchSettings.json` (backend) or `vite.config.ts` (frontend)
+- Or change ports in `launchSettings.json` (backend) or update `.env` file (frontend)
 
 ### Database issues
 - Delete `TaskManager.API/taskmanager.db` and run `dotnet ef database update` again
@@ -77,6 +86,8 @@ The frontend will run on http://localhost:5173
 - ✅ Clean Architecture (Domain, Application, Infrastructure layers)
 - ✅ SignalR for real-time updates
 - ✅ React frontend with TypeScript
+- ✅ **Interactive API Documentation (Scalar UI)**
+- ✅ Health check endpoints
 - ✅ Comprehensive test suite
 - ✅ SQLite database (no setup required)
 

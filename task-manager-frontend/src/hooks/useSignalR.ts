@@ -14,7 +14,7 @@ interface SignalREvents {
   onTaskAdded?: (task: Task) => void;
 }
 
-const SIGNALR_URL = 'http://localhost:5000/taskHub';
+const SIGNALR_URL = import.meta.env.VITE_SIGNALR_URL || 'https://localhost:7001/taskHub';
 
 export const useSignalR = (events: SignalREvents = {}): UseSignalRReturn => {
   const [connection, setConnection] = useState<HubConnection | null>(null);

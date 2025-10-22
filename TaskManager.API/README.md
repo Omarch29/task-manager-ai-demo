@@ -195,8 +195,11 @@ dotnet test TaskManager.API.Tests
 
 ### Manual Testing
 
+#### Using Scalar API Documentation (Recommended)
+Navigate to `/docs` when running in development mode to access the modern, interactive API documentation powered by Scalar.
+
 #### Using Swagger UI
-Navigate to `/swagger` when running in development mode to access the interactive API documentation.
+Navigate to `/swagger` when running in development mode to access the traditional OpenAPI documentation.
 
 #### Using HTTP files
 Use the `TaskManager.API.http` file with REST Client extensions:
@@ -219,7 +222,28 @@ POST https://localhost:7001/api/tasks/summarize
 
 ### Test AI service health
 GET https://localhost:7001/api/health/ai
+
+### Check overall system health
+GET https://localhost:7001/api/health
 ```
+
+## 🎨 API Documentation
+
+The API provides multiple ways to explore and test endpoints:
+
+### Scalar Documentation (Recommended)
+- **URL**: `/docs` or `/` (redirects to docs)
+- **Features**: Modern, interactive UI with built-in testing capabilities
+- **Best for**: Testing endpoints, exploring API structure, and understanding request/response formats
+
+### Swagger UI (Traditional)
+- **URL**: `/swagger`
+- **Features**: Standard OpenAPI documentation interface
+- **Best for**: Viewing raw OpenAPI specification and traditional API exploration
+
+### Health Monitoring
+- **System Health**: `/api/health` - Overall system status including database and AI service
+- **AI Health**: `/api/health/ai` - Specific AI service health and configuration status
 
 ## 🔧 Middleware
 

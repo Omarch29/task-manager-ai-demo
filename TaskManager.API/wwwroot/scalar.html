@@ -1,0 +1,131 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>TaskManager API Documentation</title>
+    <style>
+        body {
+            margin: 0;
+            padding: 0;
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+        }
+        .header {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            padding: 1rem 2rem;
+            box-shadow: 0 2px 4px rgba(0,0,0,0.1);
+        }
+        .header h1 {
+            margin: 0;
+            font-size: 1.5rem;
+            font-weight: 600;
+        }
+        .header p {
+            margin: 0.5rem 0 0 0;
+            opacity: 0.9;
+            font-size: 0.9rem;
+        }
+        .nav-links {
+            margin-top: 1rem;
+        }
+        .nav-links a {
+            color: white;
+            text-decoration: none;
+            margin-right: 1rem;
+            padding: 0.5rem 1rem;
+            border-radius: 4px;
+            background: rgba(255,255,255,0.1);
+            font-size: 0.85rem;
+            transition: background 0.2s;
+        }
+        .nav-links a:hover {
+            background: rgba(255,255,255,0.2);
+        }
+        #scalar-container {
+            height: calc(100vh - 140px);
+        }
+    </style>
+</head>
+<body>
+    <div class="header">
+        <h1>TaskManager API Documentation</h1>
+        <p>Real-time task management with AI-powered summarization</p>
+        <div class="nav-links">
+            <a href="/swagger" target="_blank">Swagger UI</a>
+            <a href="/swagger/v1/swagger.json" target="_blank">OpenAPI JSON</a>
+            <a href="https://localhost:7001" target="_blank">API Base URL</a>
+        </div>
+    </div>
+    
+    <div id="scalar-container"></div>
+
+    <script id="api-reference" data-url="/swagger/v1/swagger.json"></script>
+    <script src="https://cdn.jsdelivr.net/npm/@scalar/api-reference@latest"></script>
+    
+    <script>
+        // Initialize Scalar with custom configuration
+        const configuration = {
+            theme: 'default',
+            layout: 'modern',
+            showSidebar: true,
+            hideDownloadButton: false,
+            hideTestRequestButton: false,
+            customCss: `
+                .scalar-app {
+                    --scalar-color-1: #667eea;
+                    --scalar-color-2: #764ba2;
+                    --scalar-color-accent: #667eea;
+                }
+            `,
+            authentication: {
+                preferredSecurityScheme: 'bearerAuth',
+                apiKey: {
+                    token: 'your-api-key-here'
+                }
+            },
+            servers: [
+                {
+                    url: 'https://localhost:7001',
+                    description: 'Development Server (HTTPS)'
+                },
+                {
+                    url: 'http://localhost:5001',
+                    description: 'Development Server (HTTP)'
+                }
+            ]
+        };
+
+        // Wait for DOM to be ready
+        document.addEventListener('DOMContentLoaded', function() {
+            // Initialize Scalar API Reference
+            const apiReference = document.getElementById('api-reference');
+            
+            // Create the Scalar instance
+            window.scalarApiReference = ApiReference(apiReference, {
+                spec: {
+                    url: '/swagger/v1/swagger.json'
+                },
+                ...configuration
+            });
+        });
+
+        // Add error handling for failed API spec loading
+        window.addEventListener('error', function(e) {
+            if (e.message && e.message.includes('swagger')) {
+                console.error('Failed to load API specification. Make sure the backend is running.');
+                document.getElementById('scalar-container').innerHTML = `
+                    <div style="padding: 2rem; text-align: center; color: #666;">
+                        <h3>Unable to load API documentation</h3>
+                        <p>Please ensure the backend server is running on <strong>https://localhost:7001</strong></p>
+                        <p>You can also try accessing the <a href="/swagger" target="_blank">Swagger UI</a> directly.</p>
+                        <button onclick="location.reload()" style="padding: 0.5rem 1rem; background: #667eea; color: white; border: none; border-radius: 4px; cursor: pointer;">
+                            Retry
+                        </button>
+                    </div>
+                `;
+            }
+        });
+    </script>
+</body>
+</html>
